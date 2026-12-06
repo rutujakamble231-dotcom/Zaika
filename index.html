@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zaika-e-Hinduston — Authentic Indian Restaurant | Fergana QR Ordering &amp; POS</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script>
     if (typeof tailwind !== "undefined") tailwind.config = {
       theme: {
@@ -98,8 +98,9 @@
     }
     .reveal-card {
       opacity: 1;
-      animation: cardSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+      content-visibility: auto;
+      contain-intrinsic-size: 0 360px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .reveal-card:hover {
       transform: translateY(-3px);
@@ -201,10 +202,10 @@
   <!-- Ambient Animated Indian Heritage Monument Backdrop -->
   <div id="ambient-india-bg" aria-hidden="true">
     <img src="images/img_01_ee5bc8bef314.jpg" alt="" class="active-bg" />
-    <img src="images/img_02_b9211098a15e.jpg" alt="" class="" />
-    <img src="images/img_03_39aea9bcbdb9.jpg" alt="" class="" />
-    <img src="images/img_04_b8f95f4f92c0.jpg" alt="" class="" />
-    <img src="images/img_05_bbe52fb5144b.jpg" alt="" class="" />
+    <img src="images/img_02_b9211098a15e.jpg" alt="" loading="lazy" decoding="async" class="" />
+    <img src="images/img_03_39aea9bcbdb9.jpg" alt="" loading="lazy" decoding="async" class="" />
+    <img src="images/img_04_b8f95f4f92c0.jpg" alt="" loading="lazy" decoding="async" class="" />
+    <img src="images/img_05_bbe52fb5144b.jpg" alt="" loading="lazy" decoding="async" class="" />
     <div class="absolute inset-0 bg-gradient-to-b from-parchment-100/80 via-parchment-100/70 to-parchment-100/85"></div>
   </div>
 
@@ -337,8 +338,12 @@
               <label for="guest-table-select" class="sr-only">Switch Table</label>
               <select
                 id="guest-table-select"
-                class="bg-transparent text-parchment-100 font-semibold focus:outline-none cursor-pointer text-xs sm:text-sm"
+                class="hidden bg-transparent text-parchment-100 font-semibold focus:outline-none cursor-pointer text-xs sm:text-sm"
               ></select>
+              <span
+                id="guest-table-locked-badge"
+                class="text-parchment-100 font-semibold text-xs sm:text-sm select-none"
+              >Table 1</span>
             </div>
             <div class="inline-flex items-center gap-1.5 bg-maroon-950/80 backdrop-blur-sm border border-gold-400/40 text-parchment-100 px-3 py-1 rounded-full text-xs">
               <i data-lucide="map-pin" class="w-3.5 h-3.5 text-gold-400"></i>
@@ -491,6 +496,14 @@
               class="ml-1 px-2.5 py-1 rounded-lg bg-maroon-900 text-gold-300 hover:bg-maroon-800 text-[11px] font-bold transition"
             >Set</button>
           </div>
+          <button
+            id="btn-open-add-dish-modal"
+            type="button"
+            class="px-3.5 py-2 rounded-xl gold-gradient text-maroon-950 hover:brightness-105 border border-maroon-900/30 text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Add New Dish</span>
+          </button>
           <button
             id="btn-open-stock-modal"
             type="button"
@@ -861,6 +874,104 @@
   </footer>
 
   <!-- Manager PIN Lock Modal -->
+    <!-- Manager Add New Dish Modal -->
+  <div id="add-dish-modal" class="hidden fixed inset-0 z-50 bg-maroon-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="modal-animate bg-parchment-50 w-full max-w-lg max-h-[90vh] rounded-2xl mughal-border overflow-hidden shadow-2xl flex flex-col">
+      <div class="maroon-gradient text-parchment-50 px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-royal text-base sm:text-lg font-bold text-gold-300 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            <span>Add New Dish to Menu</span>
+          </h3>
+          <p class="text-[11px] text-parchment-200/80">Instantly adds your new dish, price &amp; description to the live menu</p>
+        </div>
+        <button id="btn-close-add-dish" type="button" class="text-parchment-200 hover:text-gold-300 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-left">
+        <form id="add-dish-form" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-maroon-900 mb-1">Dish Name *</label>
+            <input id="new-dish-name" type="text" required placeholder="e.g. Royal Shahi Paneer Tikka"
+              class="w-full px-3.5 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-maroon-900 mb-1">Category *</label>
+              <select id="new-dish-cat"
+                class="w-full px-3 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                <option value="snacks">Snacks</option>
+                <option value="breakfast">Breakfast</option>
+                <option value="veg_main">Vegetarian Main Course</option>
+                <option value="nonveg_main">Non Veg Main Course</option>
+                <option value="breads">Breads</option>
+                <option value="rice">Rice Dishes</option>
+                <option value="accompaniments">Accompaniments</option>
+                <option value="drinks">Drinks</option>
+                <option value="sweets">Sweets</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-maroon-900 mb-1">Price (UZS / So&lsquo;m) *</label>
+              <input id="new-dish-price" type="number" min="1000" step="500" required placeholder="e.g. 45000"
+                class="w-full px-3.5 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-maroon-900 mb-1">Veg / Non-Veg *</label>
+              <select id="new-dish-veg"
+                class="w-full px-3 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                <option value="veg">Vegetarian (Veg)</option>
+                <option value="nonveg">Non-Vegetarian (Non-Veg)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-maroon-900 mb-1">Spice Level</label>
+              <select id="new-dish-spice"
+                class="w-full px-3 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                <option value="0">Not Spicy</option>
+                <option value="1">Mild</option>
+                <option value="2" selected>Medium</option>
+                <option value="3">Spicy</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-maroon-900 mb-1">Badge / Tag (Optional)</label>
+            <input id="new-dish-tag" type="text" placeholder="e.g. Chef Special, New, Popular"
+              class="w-full px-3.5 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-maroon-900 mb-1">Full Description &amp; Ingredients *</label>
+            <textarea id="new-dish-desc" rows="3" required placeholder="Describe ingredients, taste, serving size, cooking style..."
+              class="w-full px-3.5 py-2 rounded-xl border border-gold-500/50 bg-white text-sm text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500"></textarea>
+          </div>
+          <div class="bg-parchment-100 rounded-xl p-3 border border-gold-500/35 space-y-2">
+            <label class="block text-xs font-bold text-maroon-900">Dish Photo (Optional)</label>
+            <input id="new-dish-photo-file" type="file" accept="image/*"
+              class="block w-full text-xs text-maroon-800 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-maroon-900 file:text-gold-300 hover:file:bg-maroon-800" />
+            <input id="new-dish-photo-url" type="url" placeholder="Or paste image URL (https://...)"
+              class="w-full px-3 py-1.5 rounded-lg border border-gold-500/40 bg-white text-xs text-maroon-950 focus:outline-none focus:ring-2 focus:ring-gold-500" />
+            <div id="new-dish-photo-preview-wrap" class="hidden pt-1">
+              <img id="new-dish-photo-preview" src="" alt="Preview" class="h-24 w-40 object-cover rounded-lg border border-gold-500/50" />
+            </div>
+          </div>
+          <button type="submit"
+            class="w-full py-2.5 rounded-xl maroon-gradient text-gold-300 font-bold text-sm border border-gold-400/70 shadow hover:brightness-110 transition">
+            Save &amp; Add Dish to Menu
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-gold-500/35">
+          <div class="text-xs font-bold text-maroon-900 uppercase tracking-wider mb-2">Manager-Added Dishes</div>
+          <div id="custom-dishes-list" class="space-y-2 text-xs text-maroon-800"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-maroon-950/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="modal-animate bg-parchment-50 w-full max-w-xs rounded-2xl mughal-border overflow-hidden shadow-2xl">
       <div class="maroon-gradient text-parchment-50 px-5 py-3.5 flex items-center justify-between">
@@ -992,7 +1103,7 @@
       };
 
       function getDishPhoto(item) {
-        return EXACT_DISH_PHOTOS[item.id] || null;
+        return item.customPhoto || EXACT_DISH_PHOTOS[item.id] || null;
       }
 
       function getDishOrigin(item) {
@@ -1136,6 +1247,13 @@
       };
 
       function getDishTasteProfile(item) {
+        if (typeof item.customSpice === 'number') {
+          return {
+            spice: item.customSpice,
+            sweetType: item.cat === 'sweets' ? 'sweet' : 'not_sweet',
+            allowSpiceChoice: item.cat !== 'sweets' && item.cat !== 'drinks'
+          };
+        }
         const name = item.name.toLowerCase();
         // Returns { spice: 0|1|2|3, sweetType: 'sweet'|'mildly_sweet'|'not_sweet'|'tangy'|'cooling', allowSpiceChoice: bool }
         if (item.cat === 'sweets') {
@@ -1646,6 +1764,7 @@
         carts: {},
         unavailableItems: {},     // { itemId: true }
         customReplacements: {},   // { itemId: replacementItemId }
+        customDishes: [],         // Manager-invented dishes persisted in localStorage
         stockSearch: '',                // { tableId: [{ id, name, price, qty, spice }] }
         tables: createDefaultTables(),
         notifications: createDefaultNotifications()
@@ -1722,7 +1841,8 @@
             completedOrdersCount: state.completedOrdersCount,
             serviceChargePct: state.serviceChargePct,
             unavailableItems: state.unavailableItems,
-            customReplacements: state.customReplacements
+            customReplacements: state.customReplacements,
+            customDishes: state.customDishes
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(persist));
         } catch (e) {}
@@ -1740,8 +1860,56 @@
             if (typeof parsed.serviceChargePct === 'number') state.serviceChargePct = parsed.serviceChargePct;
             if (parsed.unavailableItems) state.unavailableItems = parsed.unavailableItems;
             if (parsed.customReplacements) state.customReplacements = parsed.customReplacements;
+            if (Array.isArray(parsed.customDishes)) state.customDishes = parsed.customDishes;
           }
         } catch (e) {}
+        syncCustomDishesIntoMenu();
+      }
+
+      const BASE_MENU_COUNT = MENU_ITEMS.length;
+      function syncCustomDishesIntoMenu() {
+        MENU_ITEMS.length = BASE_MENU_COUNT;
+        (state.customDishes || []).forEach(function (d) {
+          MENU_ITEMS.push(d);
+        });
+      }
+
+      let pendingNewDishPhotoData = '';
+      function renderCustomDishesList() {
+        const listEl = document.getElementById('custom-dishes-list');
+        if (!listEl) return;
+        const list = state.customDishes || [];
+        if (!list.length) {
+          listEl.innerHTML = '<div class="text-maroon-700/70 italic">No custom dishes added yet.</div>';
+          return;
+        }
+        listEl.innerHTML = list.map(function (d) {
+          return '<div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-gold-500/35">' +
+            '<div class="min-w-0">' +
+              '<div class="font-bold text-maroon-950 truncate">' + escapeHtml(d.name) + '</div>' +
+              '<div class="text-[11px] text-maroon-700">' + formatSom(d.price) + ' &bull; ' + (d.veg ? 'Veg' : 'Non-Veg') + '</div>' +
+            '</div>' +
+            '<button type="button" data-delete-custom-dish="' + d.id + '" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 text-[11px] font-bold shrink-0">Delete</button>' +
+          '</div>';
+        }).join('');
+      }
+
+      function openAddDishModal() {
+        const modal = document.getElementById('add-dish-modal');
+        if (!modal) return;
+        pendingNewDishPhotoData = '';
+        const form = document.getElementById('add-dish-form');
+        if (form) form.reset();
+        const prevWrap = document.getElementById('new-dish-photo-preview-wrap');
+        if (prevWrap) prevWrap.classList.add('hidden');
+        renderCustomDishesList();
+        modal.classList.remove('hidden');
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+      }
+
+      function closeAddDishModal() {
+        const modal = document.getElementById('add-dish-modal');
+        if (modal) modal.classList.add('hidden');
       }
 
       // Cross-tab live sync if opened in 2 tabs (Customer tab + Manager tab!)
@@ -2018,6 +2186,26 @@
                QUICK_BEVERAGES.find(function (b) { return b.id === itemId; });
       }
 
+      function updateDishCardControl(itemId) {
+        const box = document.querySelector('[data-cart-ctrl="' + itemId + '"]');
+        if (!box) { renderMenuGrid(); return; }
+        const cart = getCart(state.currentTable);
+        const found = cart.find(function (c) { return c.id === itemId; });
+        const qty = found ? found.qty : 0;
+        const dict = I18N[state.lang] || I18N.en;
+        if (qty > 0) {
+          box.innerHTML = '<div class="inline-flex items-center rounded-xl maroon-gradient text-gold-300 border border-gold-400 overflow-hidden shadow-md">' +
+            '<button type="button" data-dec="' + itemId + '" class="px-3 py-1.5 hover:bg-maroon-800 font-bold text-base">&minus;</button>' +
+            '<span class="px-2.5 py-1.5 text-sm font-bold text-parchment-50 min-w-[28px] text-center">' + qty + '</span>' +
+            '<button type="button" data-inc="' + itemId + '" class="px-3 py-1.5 hover:bg-maroon-800 font-bold text-base">+</button>' +
+          '</div>';
+        } else {
+          box.innerHTML = '<button type="button" data-add="' + itemId + '" class="px-4 py-2 rounded-xl maroon-gradient text-gold-300 hover:brightness-110 border border-gold-400/70 text-xs sm:text-sm font-bold transition shadow-sm">' +
+            '+ ' + escapeHtml(dict.add) +
+          '</button>';
+        }
+      }
+
       function addToCart(itemId) {
         if (isDishUnavailable(itemId)) {
           openAlternativesModal(itemId);
@@ -2035,7 +2223,7 @@
         } else {
           cart.push({ id: item.id, name: item.name, price: item.price, qty: 1, spice: defaultSpice });
         }
-        renderMenuGrid();
+        updateDishCardControl(itemId);
         renderFloatingCartBar();
         if (!document.getElementById('cart-modal').classList.contains('hidden')) {
           renderCartModal();
@@ -2050,7 +2238,7 @@
         if (cart[idx].qty <= 0) {
           cart.splice(idx, 1);
         }
-        renderMenuGrid();
+        updateDishCardControl(itemId);
         renderFloatingCartBar();
         if (!document.getElementById('cart-modal').classList.contains('hidden')) {
           renderCartModal();
@@ -2322,10 +2510,15 @@
         if (staffNav) staffNav.classList.toggle('hidden', hideStaff);
         if (staffBtn) staffBtn.classList.toggle('hidden', !state.isAdminUrl && !state.staffUnlocked);
         if (lockLabel) lockLabel.textContent = state.staffUnlocked ? 'Lock POS' : 'Manager Login';
+        const tableBadge = document.getElementById('guest-table-locked-badge');
+        const lockTable = !state.staffUnlocked;
         if (tableSel) {
-          const lockTable = state.tableLocked && !state.staffUnlocked;
           tableSel.disabled = lockTable;
+          tableSel.classList.toggle('hidden', lockTable);
           tableSel.classList.toggle('pointer-events-none', lockTable);
+        }
+        if (tableBadge) {
+          tableBadge.classList.toggle('hidden', !lockTable);
         }
         if (hideStaff && state.view !== 'guest') {
           state.view = 'guest';
@@ -2369,6 +2562,10 @@
           html += '<option value="' + i + '" class="text-maroon-950 bg-parchment-50"' + (i === state.currentTable ? ' selected' : '') + '>' + dict.table + ' ' + i + dot + '</option>';
         }
         sel.innerHTML = html;
+        const badgeEl = document.getElementById('guest-table-locked-badge');
+        if (badgeEl) {
+          badgeEl.textContent = dict.table + ' ' + state.currentTable;
+        }
       }
 
       function renderGuestActiveServices() {
@@ -2814,7 +3011,7 @@
                     '<div class="text-[10px] uppercase tracking-wider text-maroon-700/70 font-semibold">' + escapeHtml(dict.priceLabel) + '</div>' +
                     '<div class="font-royal font-bold text-base sm:text-lg text-maroon-900">' + formatSom(item.price) + '</div>' +
                   '</div>' +
-                  '<div class="shrink-0">' +
+                  '<div class="shrink-0" data-cart-ctrl="' + item.id + '">' +
                     (soldOut
                       ? '<button type="button" data-open-alt="' + item.id + '" class="px-3 py-2 rounded-xl gold-gradient text-maroon-950 hover:opacity-95 text-xs font-bold shadow-sm transition">' +
                           (topAlt ? 'Try ' + escapeHtml(topAlt.name.split(' ')[0]) + ' &rarr;' : 'Alternatives &rarr;') +
@@ -3562,6 +3759,79 @@
         });
         // Kitchen Stock & Unavailable Manager Modal
         document.getElementById('btn-open-stock-modal').addEventListener('click', openStockModal);
+        document.getElementById('btn-open-add-dish-modal').addEventListener('click', openAddDishModal);
+        document.getElementById('btn-close-add-dish').addEventListener('click', closeAddDishModal);
+        document.getElementById('new-dish-photo-file').addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0];
+          if (!file) { pendingNewDishPhotoData = ''; return; }
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            const img = new Image();
+            img.onload = function () {
+              const maxW = 600;
+              const scale = img.width > maxW ? (maxW / img.width) : 1;
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              pendingNewDishPhotoData = canvas.toDataURL('image/webp', 0.78);
+              const prev = document.getElementById('new-dish-photo-preview');
+              const wrap = document.getElementById('new-dish-photo-preview-wrap');
+              if (prev) prev.src = pendingNewDishPhotoData;
+              if (wrap) wrap.classList.remove('hidden');
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+        document.getElementById('add-dish-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const name = (document.getElementById('new-dish-name').value || '').trim();
+          const cat = document.getElementById('new-dish-cat').value || 'veg_main';
+          const price = parseInt(document.getElementById('new-dish-price').value, 10);
+          const veg = document.getElementById('new-dish-veg').value === 'veg';
+          const spice = parseInt(document.getElementById('new-dish-spice').value, 10);
+          const tag = (document.getElementById('new-dish-tag').value || '').trim() || 'Chef Special';
+          const desc = (document.getElementById('new-dish-desc').value || '').trim();
+          const photoUrl = (document.getElementById('new-dish-photo-url').value || '').trim();
+          if (!name || !desc || isNaN(price) || price <= 0) {
+            showToast('Please fill Dish Name, Price & Description', 'alert');
+            return;
+          }
+          const newDish = {
+            id: 'custom_' + Date.now(),
+            cat: cat,
+            name: name,
+            price: price,
+            veg: veg,
+            tag: tag,
+            customSpice: isNaN(spice) ? 2 : spice,
+            customPhoto: pendingNewDishPhotoData || photoUrl || '',
+            desc: { en: desc, uz: desc, ru: desc }
+          };
+          state.customDishes.push(newDish);
+          syncCustomDishesIntoMenu();
+          saveState();
+          renderAll();
+          renderCustomDishesList();
+          pendingNewDishPhotoData = '';
+          e.target.reset();
+          const wrap = document.getElementById('new-dish-photo-preview-wrap');
+          if (wrap) wrap.classList.add('hidden');
+          showToast('Added "' + name + '" to the menu!', 'success');
+        });
+        document.getElementById('custom-dishes-list').addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-delete-custom-dish]');
+          if (!btn) return;
+          const delId = btn.getAttribute('data-delete-custom-dish');
+          state.customDishes = (state.customDishes || []).filter(function (d) { return d.id !== delId; });
+          syncCustomDishesIntoMenu();
+          saveState();
+          renderAll();
+          renderCustomDishesList();
+          showToast('Custom dish removed from menu', 'info');
+        });
         document.getElementById('btn-close-stock').addEventListener('click', closeStockModal);
         document.getElementById('stock-modal').addEventListener('click', function (e) {
           if (e.target.id === 'stock-modal') closeStockModal();
@@ -3703,7 +3973,7 @@
         splashTimer = setTimeout(function () {
           splash.classList.add('splash-hide');
           setTimeout(function () { splash.classList.add('hidden'); }, 580);
-        }, 1650);
+        }, 700);
       }
 
       const splashEl = document.getElementById('qr-brand-splash');
@@ -3718,6 +3988,9 @@
       renderAll();
       startAmbientIndiaSlideshow();
       playQrBrandSplash(state.currentTable);
+      window.addEventListener('load', function () {
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+      });
     })();
   </script>
 </body>
