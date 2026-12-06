@@ -1832,7 +1832,198 @@
         }
       }
 
-      function saveState() {
+      const FIREBASE_DB_URL = 'https://zaikaa-cb2a6-default-rtdb.asia-southeast1.firebasedatabase.app';
+      let lastCloudFingerprint = '';
+      let cloudWriteInFlight = false;
+      const knownNotifIds = {};
+      let initialCloudHydrated = false;
+
+      function normalizeTableObj(id, t) {
+        const base = {
+          id: id,
+          status: 'free',
+          batches: [],
+          serviceCalls: [],
+          billRequested: false,
+          updatedAt: null
+        };
+        if (!t || typeof t !== 'object') return base;
+        const batchesRaw = Array.isArray(t.batches) ? t.batches : (t.batches ? Object.values(t.batches) : []);
+        const batches = batchesRaw.filter(Boolean).map(function (b) {
+          return {
+            batchNo: b.batchNo || 1,
+            time: b.time || '',
+            note: b.note || '',
+            items: Array.isArray(b.items) ? b.items : (b.items ? Object.values(b.items) : [])
+          };
+        });
+        const callsRaw = Array.isArray(t.serviceCalls) ? t.serviceCalls : (t.serviceCalls ? Object.values(t.serviceCalls) : []);
+        return {
+          id: id,
+          status: t.status || 'free',
+          batches: batches,
+          serviceCalls: callsRaw.filter(Boolean),
+          billRequested: !!t.billRequested,
+          updatedAt: t.updatedAt || null
+        };
+      }
+
+      function notifsArrayToMap(arr) {
+        const map = {};
+        (arr || []).slice(0, 60).forEach(function (n, idx) {
+          if (!n || !n.id) return;
+          const safeKey = String(n.id).replace(/[.#$\/[\]]/g, '_');
+          map[safeKey] = Object.assign({ createdAt: n.createdAt || (Date.now() - idx) }, n);
+        });
+        return map;
+      }
+
+      function pushToFirebase(opts) {
+        cloudWriteInFlight = true;
+        const done = function () { setTimeout(function () { cloudWriteInFlight = false; }, 350); };
+        try {
+          if (opts && opts.tableId) {
+            const tId = opts.tableId;
+            const reqs = [
+              fetch(FIREBASE_DB_URL + '/zaika_pos/tables/' + tId + '.json', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(state.tables[tId])
+              })
+            ];
+            if (opts.notif && opts.notif.id) {
+              const safeKey = String(opts.notif.id).replace(/[.#$\/[\]]/g, '_');
+              const payload = Object.assign({ createdAt: Date.now() }, opts.notif);
+              knownNotifIds[opts.notif.id] = true;
+              reqs.push(
+                fetch(FIREBASE_DB_URL + '/zaika_pos/notifications/' + safeKey + '.json', {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                })
+              );
+            }
+            Promise.all(reqs).then(done).catch(done);
+            return;
+          }
+          const tablesMap = {};
+          for (let i = 1; i <= TOTAL_TABLES; i++) {
+            tablesMap[String(i)] = state.tables[i];
+          }
+          const body = {
+            tables: tablesMap,
+            notifications: notifsArrayToMap(state.notifications),
+            settings: {
+              todayRevenue: state.todayRevenue,
+              completedOrdersCount: state.completedOrdersCount,
+              serviceChargePct: state.serviceChargePct,
+              unavailableItems: state.unavailableItems || {},
+              customReplacements: state.customReplacements || {},
+              customDishes: state.customDishes || []
+            },
+            lastUpdated: Date.now()
+          };
+          fetch(FIREBASE_DB_URL + '/zaika_pos.json', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          }).then(done).catch(done);
+        } catch (e) {
+          done();
+        }
+      }
+
+      function applyCloudSnapshot(data, isFirstLoad) {
+        if (!data || typeof data !== 'object') {
+          initialCloudHydrated = true;
+          return;
+        }
+        const fp = JSON.stringify(data);
+        if (fp === lastCloudFingerprint) return;
+        lastCloudFingerprint = fp;
+
+        if (data.tables && typeof data.tables === 'object') {
+          for (let i = 1; i <= TOTAL_TABLES; i++) {
+            const rawT = data.tables[String(i)] || data.tables[i];
+            if (rawT) {
+              state.tables[i] = normalizeTableObj(i, rawT);
+            } else {
+              state.tables[i] = normalizeTableObj(i, null);
+            }
+          }
+        }
+
+        let newAlertMsg = '';
+        if (data.notifications && typeof data.notifications === 'object') {
+          const arr = Array.isArray(data.notifications)
+            ? data.notifications.filter(Boolean)
+            : Object.values(data.notifications).filter(Boolean);
+          arr.sort(function (a, b) {
+            return (b.createdAt || 0) - (a.createdAt || 0);
+          });
+          arr.forEach(function (n) {
+            if (n && n.id && !knownNotifIds[n.id]) {
+              knownNotifIds[n.id] = true;
+              if (!isFirstLoad && initialCloudHydrated && !n.resolved && state.staffUnlocked && !newAlertMsg) {
+                newAlertMsg = n.message || ('New alert from Table ' + n.tableId);
+              }
+            }
+          });
+          state.notifications = arr.slice(0, 60);
+        } else {
+          state.notifications = [];
+        }
+
+        const s = data.settings || {};
+        if (typeof s.todayRevenue === 'number') state.todayRevenue = s.todayRevenue;
+        if (typeof s.completedOrdersCount === 'number') state.completedOrdersCount = s.completedOrdersCount;
+        if (typeof s.serviceChargePct === 'number') state.serviceChargePct = s.serviceChargePct;
+        state.unavailableItems = s.unavailableItems || {};
+        state.customReplacements = s.customReplacements || {};
+        state.customDishes = Array.isArray(s.customDishes) ? s.customDishes : (s.customDishes ? Object.values(s.customDishes).filter(Boolean) : []);
+        syncCustomDishesIntoMenu();
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            tables: state.tables,
+            notifications: state.notifications,
+            todayRevenue: state.todayRevenue,
+            completedOrdersCount: state.completedOrdersCount,
+            serviceChargePct: state.serviceChargePct,
+            unavailableItems: state.unavailableItems,
+            customReplacements: state.customReplacements,
+            customDishes: state.customDishes
+          }));
+        } catch (e) {}
+
+        initialCloudHydrated = true;
+        renderAll();
+
+        if (newAlertMsg) {
+          playBellChime();
+          showToast(newAlertMsg, 'alert');
+        }
+      }
+
+      function pullFromFirebase(isFirstLoad) {
+        if (cloudWriteInFlight) return;
+        fetch(FIREBASE_DB_URL + '/zaika_pos.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) { applyCloudSnapshot(data, isFirstLoad); })
+          .catch(function () {});
+      }
+
+      function startFirebaseLiveSync() {
+        pullFromFirebase(true);
+        setInterval(function () {
+          if (!document.hidden) pullFromFirebase(false);
+        }, 2500);
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) pullFromFirebase(false);
+        });
+      }
+
+      function saveState(syncOpts) {
         try {
           const persist = {
             tables: state.tables,
@@ -1846,6 +2037,7 @@
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(persist));
         } catch (e) {}
+        pushToFirebase(syncOpts);
       }
 
       function loadState() {
@@ -1854,7 +2046,10 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed.tables) state.tables = parsed.tables;
-            if (parsed.notifications) state.notifications = parsed.notifications;
+            if (parsed.notifications) {
+              state.notifications = parsed.notifications;
+              state.notifications.forEach(function (n) { if (n && n.id) knownNotifIds[n.id] = true; });
+            }
             if (typeof parsed.todayRevenue === 'number') state.todayRevenue = parsed.todayRevenue;
             if (typeof parsed.completedOrdersCount === 'number') state.completedOrdersCount = parsed.completedOrdersCount;
             if (typeof parsed.serviceChargePct === 'number') state.serviceChargePct = parsed.serviceChargePct;
@@ -2278,14 +2473,16 @@
           ? 'Table ' + tableId + ' ADDED MORE ITEMS (Round #' + batchNo + ': ' + batchCount + ' items — ' + formatSom(batchTotal) + ')'
           : 'Table ' + tableId + ' placed a NEW ORDER (' + batchCount + ' items — ' + formatSom(batchTotal) + ')';
 
-        state.notifications.unshift({
-          id: 'notif_' + Date.now(),
+        const newOrderNotif = {
+          id: 'notif_' + Date.now() + '_' + tableId,
           tableId: tableId,
           kind: isAddon ? 'addon' : 'order',
           message: msg,
           time: nowTime,
+          createdAt: Date.now(),
           resolved: false
-        });
+        };
+        state.notifications.unshift(newOrderNotif);
 
         state.carts[tableId] = [];
         if (noteInput) noteInput.value = '';
@@ -2293,7 +2490,7 @@
 
         closeCartModal();
         playBellChime();
-        saveState();
+        saveState({ tableId: tableId, notif: newOrderNotif });
         renderAll();
 
         showToast(
@@ -2330,18 +2527,20 @@
         }
         table.updatedAt = Date.now();
 
-        state.notifications.unshift({
-          id: 'notif_' + Date.now(),
+        const newSrvNotif = {
+          id: 'notif_' + Date.now() + '_srv_' + tableId,
           tableId: tableId,
           kind: type === 'bill' ? 'bill' : 'service',
           message: 'Table ' + tableId + ': ' + label,
           time: nowTime,
+          createdAt: Date.now(),
           resolved: false
-        });
+        };
+        state.notifications.unshift(newSrvNotif);
         state.selectedManagerTable = tableId;
 
         playBellChime();
-        saveState();
+        saveState({ tableId: tableId, notif: newSrvNotif });
         renderAll();
         showToast('Notified waiter for Table ' + tableId + ': ' + label, 'alert');
       }
@@ -3988,6 +4187,7 @@
       renderAll();
       startAmbientIndiaSlideshow();
       playQrBrandSplash(state.currentTable);
+      startFirebaseLiveSync();
       window.addEventListener('load', function () {
         if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
       });
