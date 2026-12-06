@@ -496,6 +496,10 @@
               class="ml-1 px-2.5 py-1 rounded-lg bg-maroon-900 text-gold-300 hover:bg-maroon-800 text-[11px] font-bold transition"
             >Set</button>
           </div>
+          <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span>Connecting...</span>
+          </span>
           <button
             id="btn-open-add-dish-modal"
             type="button"
@@ -2005,12 +2009,35 @@
         }
       }
 
+      function setCloudBadge(status, detail) {
+        const el = document.getElementById('cloud-sync-badge');
+        if (!el) return;
+        if (status === 'ok') {
+          el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold';
+          el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Cloud Live</span>';
+        } else {
+          el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-300 text-[11px] font-bold';
+          el.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span><span>' + escapeHtml(detail || 'Cloud Error') + '</span>';
+        }
+      }
+
       function pullFromFirebase(isFirstLoad) {
         if (cloudWriteInFlight) return;
-        fetch(FIREBASE_DB_URL + '/zaika_pos.json?t=' + Date.now(), { cache: 'no-store' })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (data) { applyCloudSnapshot(data, isFirstLoad); })
-          .catch(function () {});
+        fetch(FIREBASE_DB_URL + '/zaika_pos.json', { cache: 'no-store' })
+          .then(function (r) {
+            if (!r.ok) {
+              setCloudBadge('err', 'Cloud Err ' + r.status);
+              return null;
+            }
+            setCloudBadge('ok');
+            return r.json();
+          })
+          .then(function (data) {
+            if (data !== undefined) applyCloudSnapshot(data, isFirstLoad);
+          })
+          .catch(function () {
+            setCloudBadge('err', 'Offline');
+          });
       }
 
       function startFirebaseLiveSync() {
